@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.ipynb_checkpoints/
+*.log
+
+# Data outputs
+data/cleaned_data/*
+data/processed_data/*
+!data/cleaned_data/.gitkeep
+!data/processed_data/.gitkeep
+
+# Model artifacts
+models/*
+!models/.gitkeep
+
+# Reports outputs
+reports/*
+!reports/.gitkeep
+
+# Power BI autosave/temp
+*.pbix.autosave
+*.tmp

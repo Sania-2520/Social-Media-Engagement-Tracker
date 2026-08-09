@@ -1,0 +1,234 @@
+-- =========================================================
+-- ADVANCED DAX MEASURE PACK
+-- Assumes model tables:
+-- FactEngagement, DimDate, DimPlatform, DimCampaign, DimInfluencer, DimContent
+-- =========================================================
+
+-- -------------------------
+-- Base Measures (safe re-usable)
+-- -------------------------
+Total Posts = DISTINCTCOUNT(FactEngagement[post_id])
+Total Engagement = SUM(FactEngagement[likes]) + SUM(FactEngagement[comments]) + SUM(FactEngagement[shares]) + SUM(FactEngagement[saves])
+Total Reach = SUM(FactEngagement[reach])
+Total Impressions = SUM(FactEngagement[impressions])
+Total Spend = SUM(FactEngagement[spend])
+Total Revenue = SUM(FactEngagement[revenue])
+Total Clicks = SUM(FactEngagement[clicks])
+Avg Sentiment Score = AVERAGE(FactEngagement[sentiment_score])
+
+Engagement Rate % = DIVIDE([Total Engagement], [Total Reach], 0)
+CTR % = DIVIDE([Total Clicks], [Total Impressions], 0)
+ROI % = DIVIDE([Total Revenue] - [Total Spend], [Total Spend], 0)
+Avg Engagement per Post = DIVIDE([Total Engagement], [Total Posts], 0)
+CPM = DIVIDE([Total Spend] * 1000, [Total Impressions], 0)
+CPE = DIVIDE([Total Spend], [Total Engagement], 0)
+
+-- -------------------------
+-- Time Intelligence
+-- -------------------------
+Engagement MTD = TOTALMTD([Total Engagement], DimDate[date])
+Engagement QTD = TOTALQTD([Total Engagement], DimDate[date])
+Engagement YTD = TOTALYTD([Total Engagement], DimDate[date])
+
+Reach MTD = TOTALMTD([Total Reach], DimDate[date])
+Reach QTD = TOTALQTD([Total Reach], DimDate[date])
+Reach YTD = TOTALYTD([Total Reach], DimDate[date])
+
+Revenue MTD = TOTALMTD([Total Revenue], DimDate[date])
+Revenue QTD = TOTALQTD([Total Revenue], DimDate[date])
+Revenue YTD = TOTALYTD([Total Revenue], DimDate[date])
+
+Engagement Previous Day =
+CALCULATE([Total Engagement], DATEADD(DimDate[date], -1, DAY))
+
+Engagement Previous Week =
+CALCULATE([Total Engagement], DATEADD(DimDate[date], -7, DAY))
+
+Engagement Previous Month =
+CALCULATE([Total Engagement], DATEADD(DimDate[date], -1, MONTH))
+
+Engagement Previous Year =
+CALCULATE([Total Engagement], DATEADD(DimDate[date], -1, YEAR))
+
+Engagement DoD % =
+DIVIDE([Total Engagement] - [Engagement Previous Day], [Engagement Previous Day], 0)
+
+Engagement WoW % =
+DIVIDE([Total Engagement] - [Engagement Previous Week], [Engagement Previous Week], 0)
+
+Engagement MoM % =
+DIVIDE([Total Engagement] - [Engagement Previous Month], [Engagement Previous Month], 0)
+
+Engagement YoY % =
+DIVIDE([Total Engagement] - [Engagement Previous Year], [Engagement Previous Year], 0)
+
+Running Engagement =
+CALCULATE(
+    [Total Engagement],
+    FILTER(ALLSELECTED(DimDate[date]), DimDate[date] <= MAX(DimDate[date]))
+)
+
+Running Spend =
+CALCULATE(
+    [Total Spend],
+    FILTER(ALLSELECTED(DimDate[date]), DimDate[date] <= MAX(DimDate[date]))
+)
+
+Moving Avg Engagement 7D =
+AVERAGEX(
+    DATESINPERIOD(DimDate[date], MAX(DimDate[date]), -7, DAY),
+    [Total Engagement]
+)
+
+Moving Avg Engagement 30D =
+AVERAGEX(
+    DATESINPERIOD(DimDate[date], MAX(DimDate[date]), -30, DAY),
+    [Total Engagement]
+)
+
+-- -------------------------
+-- Share & Contribution
+-- -------------------------
+Engagement Share % =
+DIVIDE([Total Engagement], CALCULATE([Total Engagement], ALL(DimPlatform[platform_name])), 0)
+
+Campaign Share % =
+DIVIDE([Total Engagement], CALCULATE([Total Engagement], ALL(DimCampaign[campaign_name])), 0)
+
+-- -------------------------
+-- Ranking Measures
+-- -------------------------
+Platform Rank by Engagement =
+RANKX(
+    ALLSELECTED(DimPlatform[platform_name]),
+    [Total Engagement],
+    ,
+    DESC,
+    DENSE
+)
+
+Campaign Rank by ROI =
+RANKX(
+    ALLSELECTED(DimCampaign[campaign_name]),
+    [ROI %],
+    ,
+    DESC,
+    DENSE
+)
+
+Influencer Rank by Engagement =
+RANKX(
+    ALLSELECTED(DimInfluencer[influencer_name]),
+    [Total Engagement],
+    ,
+    DESC,
+    DENSE
+)
+
+Top Platform Name =
+VAR T =
+    TOPN(
+        1,
+        SUMMARIZE(
+            DimPlatform,
+            DimPlatform[platform_name],
+            "eng", [Total Engagement]
+        ),
+        [eng], DESC
+    )
+RETURN
+    CONCATENATEX(T, DimPlatform[platform_name], ", ")
+
+Top Campaign Name =
+VAR T =
+    TOPN(
+        1,
+        SUMMARIZE(
+            DimCampaign,
+            DimCampaign[campaign_name],
+            "eng", [Total Engagement]
+        ),
+        [eng], DESC
+    )
+RETURN
+    CONCATENATEX(T, DimCampaign[campaign_name], ", ")
+
+Top Influencer Name =
+VAR T =
+    TOPN(
+        1,
+        SUMMARIZE(
+            DimInfluencer,
+            DimInfluencer[influencer_name],
+            "eng", [Total Engagement]
+        ),
+        [eng], DESC
+    )
+RETURN
+    CONCATENATEX(T, DimInfluencer[influencer_name], ", ")
+
+-- -------------------------
+-- Conversion & Success Measures
+-- -------------------------
+Campaign Success Posts =
+CALCULATE(COUNTROWS(FactEngagement), FactEngagement[is_campaign_success] = 1)
+
+Campaign Success Rate % =
+DIVIDE([Campaign Success Posts], COUNTROWS(FactEngagement), 0)
+
+Follower Net Growth =
+SUM(FactEngagement[followers_after]) - SUM(FactEngagement[followers_before])
+
+Follower Growth % =
+DIVIDE([Follower Net Growth], SUM(FactEngagement[followers_before]), 0)
+
+-- -------------------------
+-- Sentiment & Quality Signals
+-- -------------------------
+Positive Posts =
+CALCULATE(COUNTROWS(FactEngagement), FactEngagement[sentiment_label] = "Positive")
+
+Negative Posts =
+CALCULATE(COUNTROWS(FactEngagement), FactEngagement[sentiment_label] = "Negative")
+
+Neutral Posts =
+CALCULATE(COUNTROWS(FactEngagement), FactEngagement[sentiment_label] = "Neutral")
+
+Positive Share % = DIVIDE([Positive Posts], COUNTROWS(FactEngagement), 0)
+Negative Share % = DIVIDE([Negative Posts], COUNTROWS(FactEngagement), 0)
+
+Sentiment-Adjusted Engagement =
+[Total Engagement] * (1 + DIVIDE([Avg Sentiment Score], 10, 0))
+
+-- -------------------------
+-- Forecast Support Measures
+-- -------------------------
+Predicted Engagement Total = SUM(FactEngagement[predicted_engagement])
+Forecast Error = [Predicted Engagement Total] - [Total Engagement]
+Forecast Error % = DIVIDE([Forecast Error], [Total Engagement], 0)
+
+Forecast Accuracy % =
+1 - DIVIDE(ABS([Forecast Error]), [Total Engagement], 0)
+
+-- -------------------------
+-- Diagnostic / Executive Status
+-- -------------------------
+KPI Status Engagement =
+VAR ThresholdGood = 0.08
+VAR ThresholdWarn = 0.05
+RETURN
+    SWITCH(
+        TRUE(),
+        [Engagement Rate %] >= ThresholdGood, "Good",
+        [Engagement Rate %] >= ThresholdWarn, "Watch",
+        "Critical"
+    )
+
+KPI Status ROI =
+SWITCH(
+    TRUE(),
+    [ROI %] >= 0.30, "Good",
+    [ROI %] >= 0.10, "Watch",
+    "Critical"
+)
+

@@ -1,0 +1,73 @@
+-- Core KPI measures
+Total Likes = SUM(FactEngagement[likes])
+Total Comments = SUM(FactEngagement[comments])
+Total Shares = SUM(FactEngagement[shares])
+Total Saves = SUM(FactEngagement[saves])
+Total Clicks = SUM(FactEngagement[clicks])
+Total Reach = SUM(FactEngagement[reach])
+Total Impressions = SUM(FactEngagement[impressions])
+Total Spend = SUM(FactEngagement[spend])
+Total Revenue = SUM(FactEngagement[revenue])
+
+Engagement Total = [Total Likes] + [Total Comments] + [Total Shares] + [Total Saves]
+Engagement Rate % = DIVIDE([Engagement Total], [Total Reach], 0)
+CTR % = DIVIDE([Total Clicks], [Total Impressions], 0)
+ROI % = DIVIDE([Total Revenue] - [Total Spend], [Total Spend], 0)
+
+Follower Growth = SUM(FactEngagement[followers_after]) - SUM(FactEngagement[followers_before])
+Follower Growth % = DIVIDE([Follower Growth], SUM(FactEngagement[followers_before]), 0)
+
+Avg Reach = AVERAGE(FactEngagement[reach])
+Avg Impressions = AVERAGE(FactEngagement[impressions])
+Avg Sentiment = AVERAGE(FactEngagement[sentiment_score])
+
+Campaign Success Rate % =
+DIVIDE(
+    CALCULATE(COUNTROWS(FactEngagement), FactEngagement[is_campaign_success] = 1),
+    COUNTROWS(FactEngagement),
+    0
+)
+
+Running Engagement =
+CALCULATE(
+    [Engagement Total],
+    FILTER(
+        ALLSELECTED(DimDate[date]),
+        DimDate[date] <= MAX(DimDate[date])
+    )
+)
+
+Moving Avg 7D =
+AVERAGEX(
+    DATESINPERIOD(DimDate[date], MAX(DimDate[date]), -7, DAY),
+    [Engagement Total]
+)
+
+Top Creator =
+VAR T =
+    TOPN(
+        1,
+        SUMMARIZE(
+            DimInfluencer,
+            DimInfluencer[influencer_name],
+            "eng", [Engagement Total]
+        ),
+        [eng], DESC
+    )
+RETURN
+    CONCATENATEX(T, DimInfluencer[influencer_name], ", ")
+
+Best Platform =
+VAR T =
+    TOPN(
+        1,
+        SUMMARIZE(
+            DimPlatform,
+            DimPlatform[platform_name],
+            "eng", [Engagement Total]
+        ),
+        [eng], DESC
+    )
+RETURN
+    CONCATENATEX(T, DimPlatform[platform_name], ", ")
+
